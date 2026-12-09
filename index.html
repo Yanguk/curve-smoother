@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Curve Smoother</title>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel">
+        <header class="brand">
+          <h1>Curve Smoother</h1>
+          <p>직선을 이어 만든 윤곽을 매끈한 베지어 곡선으로 바꿔 SVG·EPS로 내보냅니다.</p>
+        </header>
+
+        <label class="drop" id="drop">
+          <input type="file" id="file-input" accept=".svg,.ai,.eps,image/svg+xml" hidden />
+          <strong id="file-name">파일 열기</strong>
+          <span id="file-hint">SVG, Illustrator 8 형식 .ai/.eps를 끌어다 놓거나 클릭</span>
+        </label>
+
+        <section class="group" id="smooth-options">
+          <div class="group-head">
+            <h2>곡선 변환</h2>
+            <button type="button" class="link" id="reset-options">권장값</button>
+          </div>
+          <div class="field" data-key="tolerance" data-scale="log">
+            <label for="tolerance">허용 오차</label>
+            <input type="range" min="0" max="1000" />
+            <input type="number" id="tolerance" step="any" min="0" />
+            <p class="help">원래 모양에서 벗어나도 되는 거리. 크게 하면 더 매끈하고 점이 줄어듭니다.</p>
+          </div>
+          <div class="field" data-key="cornerAngle" data-scale="linear" data-min="5" data-max="120">
+            <label for="cornerAngle">모서리 각도</label>
+            <input type="range" min="0" max="1000" />
+            <input type="number" id="cornerAngle" step="1" min="1" max="179" />
+            <p class="help">이 각도(°)보다 크게 꺾이는 곳은 뾰족한 모서리로 남깁니다.</p>
+          </div>
+          <div class="field" data-key="minFeature" data-scale="log">
+            <label for="minFeature">미세 조각 제거</label>
+            <input type="range" min="0" max="1000" />
+            <input type="number" id="minFeature" step="any" min="0" />
+            <p class="help">이보다 짧은 조각(모서리의 잔 깎임)은 한 점으로 합칩니다.</p>
+          </div>
+          <div class="field" data-key="minLineLength" data-scale="log">
+            <label for="minLineLength">직선 유지 길이</label>
+            <input type="range" min="0" max="1000" />
+            <input type="number" id="minLineLength" step="any" min="0" />
+            <p class="help">이보다 긴 곧은 획은 곡선으로 바꾸지 않고 직선으로 둡니다.</p>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2>출력</h2>
+          <div class="row2">
+            <label>
+              <span>크기</span>
+              <select id="layout-mode">
+                <option value="artboard">원본 아트보드</option>
+                <option value="fit">도형에 맞게 자르기</option>
+              </select>
+            </label>
+            <label>
+              <span>여백</span>
+              <input type="number" id="layout-margin" value="0" min="0" step="any" />
+            </label>
+          </div>
+          <div class="row2">
+            <label>
+              <span>배율</span>
+              <input type="number" id="layout-scale" value="1" min="0.01" step="any" />
+            </label>
+            <label>
+              <span>스타일</span>
+              <select id="style-mode">
+                <option value="original">원본 유지</option>
+                <option value="fill">단색 채움 (겹친 곳은 구멍)</option>
+                <option value="stroke">단색 윤곽선</option>
+              </select>
+            </label>
+          </div>
+          <div class="row2" id="style-extra" hidden>
+            <label>
+              <span>색</span>
+              <input type="color" id="style-color" value="#000000" />
+            </label>
+            <label id="stroke-width-field">
+              <span>선 두께</span>
+              <input type="number" id="style-stroke-width" value="1" min="0" step="any" />
+            </label>
+          </div>
+          <p class="meta" id="output-size">—</p>
+          <div class="buttons">
+            <button type="button" class="primary" id="download-svg" disabled>SVG 저장</button>
+            <button type="button" class="primary" id="download-eps" disabled>EPS 저장</button>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2>결과</h2>
+          <dl class="stats" id="stats">
+            <div><dt>세그먼트</dt><dd id="stat-segments">—</dd></div>
+            <div><dt>최대 오차</dt><dd id="stat-deviation">—</dd></div>
+            <div><dt>처리 시간</dt><dd id="stat-time">—</dd></div>
+          </dl>
+          <ul class="messages" id="messages"></ul>
+        </section>
+      </aside>
+
+      <main class="viewer">
+        <div class="toolbar">
+          <div class="segmented" role="radiogroup" aria-label="보기">
+            <button type="button" data-view="original" role="radio">원본</button>
+            <button type="button" data-view="result" role="radio">결과</button>
+            <button type="button" data-view="overlay" role="radio" aria-checked="true">겹쳐 보기</button>
+          </div>
+          <label class="check"><input type="checkbox" id="show-nodes" checked /> 점 표시</label>
+          <label class="check"><input type="checkbox" id="show-fill" /> 채워서 보기</label>
+          <span class="spacer"></span>
+          <span class="zoom" id="zoom-label">100%</span>
+          <button type="button" id="fit-view">화면에 맞춤</button>
+        </div>
+        <div class="stage" id="stage" data-view="overlay" data-nodes="on">
+          <div class="empty" id="empty">
+            <p>파일을 열면 여기에 미리보기가 나타납니다.</p>
+            <p class="muted">휠로 확대/축소, 드래그로 이동, 더블클릭으로 화면 맞춤</p>
+          </div>
+          <svg id="canvas" xmlns="http://www.w3.org/2000/svg" hidden></svg>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
