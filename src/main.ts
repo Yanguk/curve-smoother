@@ -447,10 +447,26 @@ function download(content: string, fileName: string, type: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** 저장 버튼에 잠깐 완료 표시를 띄웠다가 원래 글자로 되돌린다 */
+function flashDone(button: HTMLButtonElement): void {
+  const label = button.dataset.label ?? button.textContent ?? '';
+  button.dataset.label = label;
+  button.textContent = '✓ 저장됨';
+  button.classList.add('done');
+  window.clearTimeout(Number(button.dataset.timer ?? 0));
+  button.dataset.timer = String(
+    window.setTimeout(() => {
+      button.textContent = label;
+      button.classList.remove('done');
+    }, 1400),
+  );
+}
+
 ui.downloadSvg.addEventListener('click', () => {
   const out = exportDoc();
   if (out.some) {
     download(writeSvg(out.value), `${baseName()}-smooth.svg`, 'image/svg+xml');
+    flashDone(ui.downloadSvg);
   }
 });
 
@@ -458,5 +474,6 @@ ui.downloadEps.addEventListener('click', () => {
   const out = exportDoc();
   if (out.some) {
     download(writeEps(out.value, baseName()), `${baseName()}-smooth.eps`, 'application/postscript');
+    flashDone(ui.downloadEps);
   }
 });
